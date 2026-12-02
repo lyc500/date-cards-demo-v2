@@ -1,0 +1,41 @@
+name: Publish date cards demo
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copy and verify the published HTML
+        run: |
+          curl --fail --silent --show-error --location --retry 2 --max-time 45 'https://date-cards-demo-lyc-v2.savorygrain9.chatgpt.site/' -o source.html
+          python3 - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+
+          source = Path('source.html').read_bytes()
+          expected = '26420a44e8d83faf5b2e82cbd129b4f924946c056c68b6b9968acb54d6d0dd30'
+          closing = b'</body>\n</html>\n'
+          if sha256(source).hexdigest() != expected and source.endswith(closing):
+              script_start = source.rfind(b'<script')
+              if script_start >= 0:
+                  source = source[:script_start] + closing
+          if sha256(source).hexdigest() != expected:
+              raise SystemExit('The response does not match the verified demo file.')
+          Path('public').mkdir()
+          Path('public/index.html').write_bytes(source)
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment: github-pages
+    steps:
+      - uses: actions/deploy-pages@v4
